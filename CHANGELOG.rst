@@ -153,6 +153,11 @@ please consider sponsoring bidict on GitHub.`
   (e.g. in an :class:`~collections.OrderedDict`, but not in a :class:`dict`).
   :issue:`430`
 
+- Fix a bug where :meth:`~bidict.BidictBase.equals_order_sensitive`
+  likewise failed to match such a value in the other mapping,
+  whatever the mapping's type.
+  :issue:`433`
+
 - Fix a bug where a bidict was compared
   by the items its backing mapping stores,
   rather than by the items its ``items()`` yields,

@@ -529,7 +529,8 @@ class BidictBase(BidirectionalMapping[KT, VT]):
         """
         if not isinstance(other, Mapping) or len(self) != len(other):
             return False
-        return all(map(eq, self.items(), other.items()))
+        # As in __eq__(), keep other on the left for correct results with e.g. unittest.mock.ANY values.
+        return all(map(eq, other.items(), self.items()))
 
     def _dedup(self, key: KT, val: VT, on_dup: OnDup) -> DedupResult[KT, VT]:
         """Check *key* and *val* for any duplication in self.

@@ -490,8 +490,9 @@ def test_eq_and_or_with_non_mapping(bi_t: BT[KT, VT], non_mapping: t.Any) -> Non
 @pytest.mark.parametrize(('bi_t', 'other_t'), list(product(bidict_types, eq_non_bidict_types)))
 def test_eq_matches_mock_any_in_other(bi_t: BT[str, Tagged], other_t: t.Any) -> None:
     """A mock.ANY value in a mapping compared with a bidict matches the bidict's value for that key, in either operand
-    order, even when that value's __eq__ returns False rather than NotImplemented for anything but its own type, as
-    Tagged's does. (A bidict can't contain mock.ANY itself, which is unhashable.)
+    order and with equals_order_sensitive() too, even when that value's __eq__ returns False rather than
+    NotImplemented for anything but its own type, as Tagged's does. (A bidict can't contain mock.ANY itself, which is
+    unhashable.)
     """
     val = Tagged(1)
     assert (val == ANY) is False
@@ -501,6 +502,7 @@ def test_eq_matches_mock_any_in_other(bi_t: BT[str, Tagged], other_t: t.Any) -> 
         assert (other == bi) is expected
         assert (bi != other) is not expected
         assert (other != bi) is not expected
+        assert bi.equals_order_sensitive(other) is expected
 
 
 @pytest.mark.parametrize('bi_t', bidict_types)
