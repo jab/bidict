@@ -28,6 +28,7 @@ from collections.abc import MutableMapping
 from collections.abc import Reversible
 from collections.abc import Set
 from collections.abc import ValuesView
+from copy import deepcopy
 from operator import eq
 from reprlib import recursive_repr
 from types import MappingProxyType
@@ -58,6 +59,13 @@ Unwrites: t.TypeAlias = list[tuple[t.Any, ...]]
 
 # keys() and items() methods known to return dict views, i.e. dict_keys and dict_items (or subclasses of them).
 _DICT_VIEW_METHODS: t.Final = ((dict.keys, dict.items), (OrderedDict.keys, OrderedDict.items))
+
+# Instance attributes that make up a bidict's own machinery: the backing mappings, the cached
+# inverse wiring, the ordered bidict's node bookkeeping, and a frozen bidict's cached hash.
+# __deepcopy__ leaves these to the fresh instance and _init_from, and restores everything else.
+_INTERNAL_ATTRS: t.Final = frozenset({
+    '_fwdm', '_invm', '_inv', '_invweak', '_sntl', '_node_by_korv', '_bykey', '_hash',
+})
 
 
 class BidictKeysView(KeysView[KT], ValuesView[KT]):
@@ -699,6 +707,45 @@ class BidictBase(BidirectionalMapping[KT, VT]):
     def __copy__(self) -> t.Self:
         """Used for the copy protocol. See the :mod:`copy` module."""
         return self.copy()
+
+    def __deepcopy__(self, memo: dict[int, t.Any]) -> t.Self:
+        """Deep-copy items while preserving references to this bidict and its inverse."""
+        inst = self.__class__()
+        # Register both directions before copying any items: a key or value can refer
+        # back to either direction, and both copies must share their backing mappings.
+        memo[id(self)] = inst
+        memo[id(self.inverse)] = inst.inverse
+        inst._init_from(deepcopy(dict(self.items()), memo))
+        # Restore any extra per-instance state a subclass carries, mirroring the state the
+        # default copy protocol applies from __reduce_ex__: every instance-dict entry beyond
+        # the bidict machinery, and any state held in __slots__ (invisible to the instance
+        # dict). The fresh instance may have initialized the same attributes to defaults in
+        # __init__, so overwrite rather than only fill gaps. Deep-copy through the same memo
+        # so references to this bidict or its inverse resolve to the copies.
+        extra = {k: v for (k, v) in self.__dict__.items() if k not in _INTERNAL_ATTRS}
+        if extra:
+            inst.__dict__.update(deepcopy(extra, memo))
+        slotted: dict[str, t.Any] = {}
+        for cls in type(self).__mro__:
+            slots = getattr(cls, '__slots__', ())
+            if isinstance(slots, str):
+                slots = (slots,)
+            for slot in slots:
+                if slot in ('__dict__', '__weakref__') or slot in _INTERNAL_ATTRS:
+                    continue
+                # A private slot name (``__tag``) is stored under its mangled form
+                # (``_ClassName__tag``) on the class that declared it, so look the
+                # attribute up under the mangled name.
+                if slot.startswith('__') and not slot.endswith('__'):
+                    cls_name = cls.__name__.lstrip('_')
+                    if cls_name:
+                        slot = f'_{cls_name}{slot}'
+                if slot in slotted or not hasattr(self, slot):
+                    continue
+                slotted[slot] = getattr(self, slot)
+        for slot, value in deepcopy(slotted, memo).items():
+            setattr(inst, slot, value)
+        return inst
 
     def copy(self) -> t.Self:
         """Make a (shallow) copy of this bidict."""
