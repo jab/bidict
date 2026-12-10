@@ -99,7 +99,15 @@ def main() -> None:
     parser.add_argument('--total-threshold', type=float, required=True, help='percent change in the total to report')
     parser.add_argument('--github-output', type=Path, help='file to append state and summary to')
     args = parser.parse_args()
-    state, summary, report = compare(load(args.baseline), load(args.current), args.threshold, args.total_threshold)
+    baseline_counts = load(args.baseline)
+    current_counts = load(args.current)
+    if not baseline_counts.keys() & current_counts.keys():
+        parser.exit(
+            1,
+            f'{parser.prog}: error: {args.baseline} and {args.current} have no benchmark names in common,'
+            ' so there is nothing to compare\n',
+        )
+    state, summary, report = compare(baseline_counts, current_counts, args.threshold, args.total_threshold)
     print(report, end='')
     if args.github_output:
         with args.github_output.open('a', encoding='utf-8') as f:
