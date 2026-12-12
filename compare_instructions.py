@@ -54,6 +54,8 @@ def compare(
 ) -> tuple[str, str, str]:
     """Return the state, a one-line summary, and a Markdown report."""
     changes = [Change(name, baseline[name], count) for name, count in current.items() if name in baseline]
+    if not changes:
+        raise ValueError('the two runs share no benchmark names, so there is nothing to compare')
     regressed = sorted((c for c in changes if c.pct > threshold), key=lambda c: -c.pct)
     improved = sorted((c for c in changes if c.pct < -threshold), key=lambda c: c.pct)
     # Only benchmarks in both runs count toward the total, so that adding or removing one does not
@@ -99,7 +101,10 @@ def main() -> None:
     parser.add_argument('--total-threshold', type=float, required=True, help='percent change in the total to report')
     parser.add_argument('--github-output', type=Path, help='file to append state and summary to')
     args = parser.parse_args()
-    state, summary, report = compare(load(args.baseline), load(args.current), args.threshold, args.total_threshold)
+    try:
+        state, summary, report = compare(load(args.baseline), load(args.current), args.threshold, args.total_threshold)
+    except ValueError as exc:
+        parser.exit(2, f'error: {exc}\n')
     print(report, end='')
     if args.github_output:
         with args.github_output.open('a', encoding='utf-8') as f:
