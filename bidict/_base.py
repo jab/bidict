@@ -68,6 +68,13 @@ class BidictKeysView(KeysView[KT], ValuesView[KT]):
 
     __slots__ = ()
 
+    if t.TYPE_CHECKING:
+        # Provided by ProxiedSetView below (overridden by BidictValuesView),
+        # which every view bidict returns mixes in. Declared here so that
+        # type checkers see it on the result of values(), as on dict views.
+        @property
+        def mapping(self) -> MappingProxyType[t.Any, t.Any]: ...
+
 
 class ProxiedSetView:
     """Mixin for bidict views whose :class:`~collections.abc.Set` methods
@@ -83,6 +90,15 @@ class ProxiedSetView:
     # Go straight to the backing mapping, rather than through _mapping.__len__ as MappingView's does.
     def __len__(self) -> int:
         return len(self._mapping._fwdm)
+
+    @property
+    def mapping(self) -> MappingProxyType[t.Any, t.Any]:
+        """A read-only view of the bidict this view belongs to, as dict views provide.
+
+        BidictValuesView overrides this, since its *_mapping* is the inverse
+        of the bidict whose values it views.
+        """
+        return MappingProxyType(self._mapping)
 
 
 class BidictValuesView(ProxiedSetView, BidictKeysView[VT]):
@@ -106,6 +122,14 @@ class BidictValuesView(ProxiedSetView, BidictKeysView[VT]):
     @override
     def __contains__(self, key: object) -> bool:
         return key in self._mapping._fwdm
+
+    @property
+    @override
+    def mapping(self) -> MappingProxyType[t.Any, t.Any]:
+        # *_mapping* is the inverse, so the bidict whose values these are is its inverse,
+        # as in __repr__ below. Proxying it (rather than a backing mapping) also keeps
+        # the order in which its items are yielded the same as this view's bidict's.
+        return MappingProxyType(self._mapping.inverse)
 
     @override
     def __repr__(self) -> str:

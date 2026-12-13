@@ -34,6 +34,7 @@ from itertools import count
 from itertools import product
 from itertools import starmap
 from random import Random
+from types import MappingProxyType
 from typing import assert_type
 from unittest.mock import ANY
 
@@ -2024,6 +2025,24 @@ def test_values_view_repr_shows_its_bidict(bi_t: BT[t.Any, t.Any]) -> None:
     for b in (bi, bi.inverse):
         view = b.values()
         assert repr(view) == f'{type(view).__name__}({b!r})'
+
+
+@pytest.mark.parametrize('bi_t', bidict_types)
+def test_views_mapping(bi_t: BT[t.Any, t.Any]) -> None:
+    """Every view's .mapping is a read-only view of the bidict the view belongs to,
+    as dict views provide. In particular, a values view's .mapping is the bidict
+    whose values it views, not its inverse, and an ordered bidict's views'
+    .mapping yields items in the bidict's order, not its backing mapping's.
+    """
+    # Overwriting key 1's value moves it in the backing mappings, as in the test above.
+    bi = bi_t([(1, 'a'), (2, 'b'), (1, 'c')])
+    for b in (bi, bi.inverse):
+        for view in (b.keys(), b.values(), b.items()):
+            mapping = view.mapping
+            assert isinstance(mapping, MappingProxyType)
+            assert list(mapping.items()) == list(b.items())
+            with pytest.raises(TypeError):
+                operator.setitem(mapping, 3, 'd')
 
 
 @pytest.mark.parametrize('bi_t', bidict_types)
