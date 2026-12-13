@@ -336,6 +336,17 @@ please consider sponsoring bidict on GitHub.`
   and no longer accept arbitrary attributes or weak references.
   :issue:`420`
 
+- The views that bidict provides itself
+  now have a ``mapping`` attribute,
+  as :class:`dict` views do:
+  a read-only view of the bidict the view belongs to.
+  Previously only the views a backing :class:`dict` provided
+  (a non-ordered bidict's ``keys()`` and ``items()`` views)
+  had one,
+  so e.g. ``b.values().mapping`` raised :class:`AttributeError`
+  even though ``b.keys().mapping`` worked,
+  and no view of an ordered bidict had one.
+
 - Type checkers now accept :func:`reversed`
   of an ordered bidict's ``keys()``, ``values()``, and ``items()`` views.
   A subclass that overrides one of these methods
