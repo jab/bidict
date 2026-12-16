@@ -1118,6 +1118,140 @@ def test_orderedbidict_acts_on_the_item_its_backing_mapping_resolves_to(
     assert len(bi) == len(bi.inverse) == len(expected)
 
 
+@pytest.mark.parametrize('bi_t', bidict_types)
+@pytest.mark.parametrize('as_key', [False, True])
+@pytest.mark.parametrize('inverse_owner', [False, True])
+def test_deepcopy_preserves_owner_cycle(bi_t: BT[t.Any, t.Any], as_key: bool, inverse_owner: bool) -> None:
+    handle = Handle()
+    bi = bi_t({handle: 1} if as_key else {1: handle})
+    handle.owner = bi.inverse if inverse_owner else bi
+    cp = deepcopy(bi)
+    copied_handle = next(iter(cp)) if as_key else cp[1]
+    assert cp is not bi
+    assert copied_handle is not handle
+    assert copied_handle.owner is (cp.inverse if inverse_owner else cp)
+    assert cp.inverse.inverse is cp
+    assert handle.owner is (bi.inverse if inverse_owner else bi)
+
+
+@pytest.mark.parametrize('bi_t', bidict_types)
+def test_deepcopy_preserves_subclass_instance_state(bi_t: BT[t.Any, t.Any]) -> None:
+    """Extra per-instance state a subclass carries (e.g. via __reduce__) survives deepcopy."""
+
+    class Tagged(bi_t):  # type: ignore[valid-type, misc]
+        def __reduce__(self) -> tuple[t.Any, ...]:
+            return type(self), (dict(self),), {'tag': self.tag}
+
+    bi = Tagged({1: 'one'})
+    bi.__dict__['tag'] = ['metadata']
+    cp = deepcopy(bi)
+    assert cp.tag == bi.tag
+    assert cp.tag is not bi.tag
+    assert dict(cp) == dict(bi)
+    assert cp.inverse.inverse is cp
+
+
+@pytest.mark.parametrize('bi_t', bidict_types)
+def test_deepcopy_overrides_init_created_subclass_state(bi_t: BT[t.Any, t.Any]) -> None:
+    """Subclass state initialized in __init__ is restored to the source's value, not the default."""
+
+    class Tagged(bi_t):  # type: ignore[valid-type, misc]
+        def __init__(self, *args: t.Any, **kwargs: t.Any) -> None:
+            super().__init__(*args, **kwargs)
+            self.tag = ['default']
+
+        def __reduce__(self) -> tuple[t.Any, ...]:
+            return type(self), (dict(self),), {'tag': self.tag}
+
+    bi = Tagged({1: 'one'})
+    bi.tag = ['edited']
+    cp = deepcopy(bi)
+    assert cp.tag == ['edited']
+    assert cp.tag is not bi.tag
+    assert dict(cp) == dict(bi)
+    assert cp.inverse.inverse is cp
+
+
+@pytest.mark.parametrize('bi_t', bidict_types)
+def test_deepcopy_preserves_slotted_subclass_state(bi_t: BT[t.Any, t.Any]) -> None:
+    """Subclass state held in __slots__ (invisible to the instance dict) survives deepcopy."""
+
+    class Slotted(bi_t):  # type: ignore[valid-type, misc]
+        __slots__ = ('tag',)
+
+        def __init__(self, *args: t.Any, **kwargs: t.Any) -> None:
+            super().__init__(*args, **kwargs)
+            self.tag = ['default']
+
+        def __reduce__(self) -> tuple[t.Any, ...]:
+            return type(self), (dict(self),), {'tag': self.tag}
+
+    bi = Slotted({1: 'one'})
+    bi.tag = ['edited']
+    cp = deepcopy(bi)
+    assert cp.tag == ['edited']
+    assert cp.tag is not bi.tag
+    assert 'tag' not in cp.__dict__
+    assert dict(cp) == dict(bi)
+    assert cp.inverse.inverse is cp
+
+
+@pytest.mark.parametrize('bi_t', bidict_types)
+def test_deepcopy_preserves_private_slotted_subclass_state(bi_t: BT[t.Any, t.Any]) -> None:
+    """State held in a private __slots__ entry (stored under its mangled name) survives deepcopy."""
+
+    class Tagged(bi_t):  # type: ignore[valid-type, misc]
+        __slots__ = ('__tag',)
+
+        def __init__(self, *args: t.Any, **kwargs: t.Any) -> None:
+            super().__init__(*args, **kwargs)
+            self.__tag = ['default']
+
+        def __reduce__(self) -> tuple[t.Any, ...]:
+            return type(self), (dict(self),), (None, {'_Tagged__tag': self.__tag})
+
+    bi = Tagged({1: 'one'})
+    bi._Tagged__tag = ['edited']
+    cp = deepcopy(bi)
+    assert cp._Tagged__tag == ['edited']
+    assert cp._Tagged__tag is not bi._Tagged__tag
+    assert '_Tagged__tag' not in cp.__dict__
+    assert dict(cp) == dict(bi)
+    assert cp.inverse.inverse is cp
+
+
+@pytest.mark.parametrize('bi_t', bidict_types)
+def test_deepcopy_preserves_inherited_private_slot(bi_t: BT[t.Any, t.Any]) -> None:
+    """A private slot declared on a base class (including one with a leading underscore) survives deepcopy."""
+
+    class _Base(bi_t):  # type: ignore[valid-type, misc]
+        __slots__ = ('__tag',)
+
+    class Sub(_Base):
+        __slots__ = ()
+
+    bi = Sub({1: 'one'})
+    bi._Base__tag = ['edited']
+    cp = deepcopy(bi)
+    assert cp._Base__tag == ['edited']
+    assert cp._Base__tag is not bi._Base__tag
+    assert dict(cp) == dict(bi)
+    assert cp.inverse.inverse is cp
+
+
+@pytest.mark.parametrize('bi_t', bidict_types)
+@pytest.mark.parametrize('inverse_first', [False, True])
+def test_deepcopy_preserves_shared_inverse(bi_t: BT[t.Any, t.Any], inverse_first: bool) -> None:
+    bi = bi_t({1: -1, 2: -2})
+    if inverse_first:
+        inverse, forward = deepcopy([bi.inverse, bi])
+    else:
+        forward, inverse = deepcopy([bi, bi.inverse])
+    assert forward is not bi
+    assert inverse is forward.inverse
+    assert inverse.inverse is forward
+
+
 @pytest.mark.parametrize('bi_t', mutable_bidict_types)
 @pytest.mark.parametrize('roundtrip', [copy, deepcopy, pickle_copy], ids=['copy', 'deepcopy', 'pickle'])
 def test_roundtrip_preserves_iteration_order(bi_t: MBT[t.Any, t.Any], roundtrip: t.Any) -> None:
