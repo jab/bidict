@@ -2255,3 +2255,23 @@ def assert_bidicts_equal(b1: BB[KT, VT], b2: BB[KT, VT]) -> None:
     assert b1.inv == b2.inv
     assert_mappings_are_inverse(b1, b2.inv)
     assert_mappings_are_inverse(b1.inv, b2)
+
+
+@pytest.mark.parametrize("base", [bidict, OrderedBidict])
+def test_clear_keeps_both_directions_when_a_backing_mapping_refuses(
+    base: MBT[str, int],
+) -> None:
+    class RefusesClear(dict):
+        def clear(self) -> None:
+            raise RuntimeError("clear refused")
+
+    class Refusing(base):  # type: ignore[misc, valid-type]
+        _invm_cls = RefusesClear
+
+    bi = Refusing(a=1, b=2)
+    inv = bi.inverse
+    with pytest.raises(RuntimeError, match="clear refused"):
+        bi.clear()
+    assert list(bi.items()) == [("a", 1), ("b", 2)]
+    assert list(inv.items()) == [(1, "a"), (2, "b")]
+    assert len(bi) == len(inv) == 2

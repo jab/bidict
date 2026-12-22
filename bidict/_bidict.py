@@ -147,8 +147,17 @@ class MutableBidict(BidictBase[KT, VT], MutableBidirectionalMapping[KT, VT]):
     @override
     def clear(self) -> None:
         """Remove all items."""
-        self._fwdm.clear()
+        # Clear the inverse first. A backing mapping that refuses to clear then
+        # leaves both directions unchanged, instead of dropping every forward item
+        # and leaving the inverse still populated. If the forward clear fails
+        # instead, the inverse items are put back, so the two directions agree.
+        inv_items = list(self._invm.items())
         self._invm.clear()
+        try:
+            self._fwdm.clear()
+        except BaseException:
+            self._invm.update(inv_items)
+            raise
 
     @t.overload
     def pop(self, key: KT, /) -> VT: ...
