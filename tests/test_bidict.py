@@ -1297,6 +1297,18 @@ def test_orderedbidictbase_nodes_consistent(items: Items) -> None:
     assert_orderedbidict_nodes_consistent(UserOrderedBiBase(items))
 
 
+def test_views_carry_mapping_attribute() -> None:
+    """Every view carries a .mapping proxy of the bidict, as a dict's views do.
+
+    In particular, b.values().mapping must proxy b itself, not b.inverse,
+    even though the values view is implemented over the inverse.
+    """
+    for bi in (bidict(a=1, b=2), OrderedBidict(a=1, b=2), frozenbidict(a=1, b=2)):
+        assert dict(bi.keys().mapping) == {'a': 1, 'b': 2}
+        assert dict(bi.items().mapping) == {'a': 1, 'b': 2}
+        assert dict(bi.values().mapping) == {'a': 1, 'b': 2}
+
+
 def test_dict_subclass_backing_gets_native_views() -> None:
     """A backing dict subclass with dict views, e.g. OrderedDict, should get the same views a dict would.
 
