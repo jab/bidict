@@ -113,6 +113,15 @@ class BidictValuesView(ProxiedSetView, BidictKeysView[VT]):
         # _mapping, which would present our values as keys, and in its own order rather than ours.
         return f'{self.__class__.__name__}({self._mapping.inverse!r})'
 
+    @property
+    def mapping(self) -> MappingProxyType[t.Any, VT]:
+        """A read-only proxy of the bidict whose values these are, as *dict.values().mapping* gives.
+
+        *_mapping* is the inverse, so proxy its inverse's backing mapping rather than its own,
+        which would present this bidict's values as keys.
+        """
+        return MappingProxyType(self._mapping.inverse._fwdm)
+
     @override
     def __iter__(self) -> Iterator[VT]:
         return iter(self._mapping._invm.values())
@@ -156,6 +165,11 @@ class _KeysView(ProxiedSetView, BidictKeysView[KT]):
     def __contains__(self, key: object) -> bool:
         return key in self._mapping._fwdm
 
+    @property
+    def mapping(self) -> MappingProxyType[KT, t.Any]:
+        """A read-only proxy of the owning bidict's backing mapping, as *dict.keys().mapping* gives."""
+        return MappingProxyType(self._mapping._fwdm)
+
     @override
     def __iter__(self) -> Iterator[KT]:
         return iter(self._mapping)
@@ -168,6 +182,11 @@ class _ItemsView(ProxiedSetView, ItemsView[KT, VT]):
     _mapping: BidictBase[KT, VT]
     _viewname: t.ClassVar[str] = 'items'
     __slots__ = ()
+
+    @property
+    def mapping(self) -> MappingProxyType[KT, VT]:
+        """A read-only proxy of the owning bidict's backing mapping, as *dict.items().mapping* gives."""
+        return MappingProxyType(self._mapping._fwdm)
 
     # Like a dict's views, these look values up in the backing mapping directly, not through the bidict.
     @override
