@@ -717,6 +717,15 @@ def test_putall_own_inverse(bi_t: type[MutableBidict[int, int]], on_dup: OnDup) 
             partial(expect.putall, list(b.inv.items()), on_dup),
             partial(b.putall, b.inv, on_dup),
         )
+        # Updating from the inverse's items() view must behave the same way,
+        # rather than raising RuntimeError from mutating while iterating.
+        bi = bi_t(init)
+        b = bi.inv if inv else bi
+        expect = b.copy()
+        assert_calls_match(
+            partial(expect.putall, list(b.inv.items()), on_dup),
+            partial(b.putall, b.inv.items(), on_dup),
+        )
         assert b.equals_order_sensitive(expect)
         assert b.inv.equals_order_sensitive(expect.inv)
         # b |= b.inv must agree with b = b | b.inv, as x |= y and x = x | y always do for a dict.
