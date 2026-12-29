@@ -26,6 +26,12 @@ please consider sponsoring bidict on GitHub.`
 0.24.2 (not yet released)
 -------------------------
 
+- Fix a bug where updating a mutable bidict
+  from its own inverse's ``items()`` view
+  raised :class:`RuntimeError`
+  rather than behaving like updating from the inverse itself.
+  :issue:`442`
+
 - Fix a bug where
   :meth:`~bidict.MutableBidict.update`,
   :meth:`~bidict.MutableBidict.putall`, and

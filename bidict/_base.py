@@ -683,6 +683,10 @@ class BidictBase(BidirectionalMapping[KT, VT]):
         # so snapshot its items first. (ty doesn't narrow on the type() check, hence the cast.)
         if type(arg) is self._inv_cls and t.cast('BidictBase[KT, VT]', arg)._fwdm is self._invm:
             arg = [*iteritems(arg)]
+        elif isinstance(arg, _ItemsView) and arg._mapping._fwdm in (self._fwdm, self._invm):
+            arg = [*arg]
+        elif getattr(arg, 'mapping', None) is not None and arg.mapping in (self._fwdm, self._invm):  # type: ignore[attr-defined]
+            arg = [*arg]  # type: ignore[arg-type]
         write = self._write
         unwrites: Unwrites | None = [] if rollback else None
         try:
